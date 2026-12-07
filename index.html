@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>KAR-Modell · Stationen</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d1d1d;
+      --muted: #555;
+      --travel: 17px;
+      color: var(--ink);
+      background: #fff;
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; }
+    [hidden] { display: none !important; }
+    main { width: min(940px, calc(100% - 32px)); margin-inline: auto; padding-bottom: 24px; }
+    h2 { margin: 0; font-size: clamp(1.13rem, 2.5vw, 1.55rem); line-height: 1.2; overflow-wrap: anywhere; }
+    .stations {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      padding-block: 12px;
+      margin-bottom: 9px;
+      background: #fff;
+    }
+    .stations button {
+      min-height: 44px;
+      padding: 5px 3px;
+      border: 1px solid #696969;
+      border-radius: 3px;
+      background: #fff;
+      color: var(--ink);
+      font: 650 .85rem/1.2 system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .stations button:hover { background: #ededed; }
+    .stations button[aria-selected="true"] { background: var(--ink); color: #fff; }
+    :focus-visible { outline: 2px solid #1d1d1d; outline-offset: 3px; }
+    .boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+    .board h2 { text-align: center; margin-bottom: 10px; }
+    .console {
+      min-width: 0;
+      border: 1px solid #303030;
+      box-shadow: -4px 4px 0 #b0b0b0;
+      padding: 13px 15px 10px;
+      background: white;
+      min-height: 455px;
+    }
+    .channels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; min-height: 304px; }
+    .vertical-channel { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: .79rem; }
+    .slider { --position: 0%; min-width: 0; position: relative; }
+    .slider.horizontal { height: 44px; }
+    .slider.vertical { width: 100%; max-width: 57px; height: 100%; min-height: 155px; }
+    .slider input {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+      direction: ltr;
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+    }
+    .slider.vertical input { writing-mode: vertical-lr; direction: rtl; }
+    .slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; }
+    .slider input::-moz-range-thumb { box-sizing: border-box; width: 34px; height: 34px; border: 0; }
+    .slider input:focus-visible + .rail { outline: 2px solid #1d1d1d; outline-offset: 4px; }
+    .rail { position: absolute; z-index: 0; pointer-events: none; }
+    .horizontal .rail { inset: calc(50% - 8px) var(--travel); }
+    .vertical .rail { inset: var(--travel) calc(50% - 8px); }
+    .rail::before, .rail::after { content: ""; position: absolute; }
+    .rail::before { inset: 0; background: #a2a2a2; }
+    .horizontal .rail::before { clip-path: polygon(0 46%, 100% 0, 100% 100%, 0 54%); }
+    .vertical .rail::before { clip-path: polygon(0 0, 100% 0, 54% 100%, 46% 100%); }
+    .rail::after { inset: -2px 0; border-inline: 1px solid #555; }
+    .vertical .rail::after { inset: 0 -2px; border: 0; border-block: 1px solid #555; }
+    .knob {
+      position: absolute;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid #171717;
+      border-radius: 4px;
+      background: #292929;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 750;
+      line-height: 1;
+      transform: translate(-50%, -50%);
+    }
+    .horizontal .knob { top: 50%; left: var(--position); }
+    .vertical .knob { left: 50%; top: calc(100% - var(--position)); }
+    .balance { margin-top: 30px; }
+    .pressure-console, .pressure-list { display: flex; flex-direction: column; }
+    .pressure-list { flex: 1; justify-content: space-between; }
+    .legend { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 9px; margin: 13px 0 0; font-size: .88rem; }
+    .legend dt { font-weight: 750; }
+    .legend dd { margin: 0; overflow-wrap: anywhere; }
+    @media (max-width: 700px) {
+      main { width: calc(100% - 28px); }
+      .boards { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .console { padding: 9px 10px 7px; min-height: 0; }
+      .channels { min-height: 150px; }
+      .balance { margin-top: 8px; }
+      .board h2 { text-align: left; }
+    }
+    @media (forced-colors: active) {
+      .rail::before, .knob, .stations button[aria-selected="true"] { forced-color-adjust: none; }
+      .stations button[aria-selected="true"] { color: HighlightText; background: Highlight; }
+      .rail::before { background: GrayText; }
+      .knob { background: ButtonText; color: ButtonFace; border-color: ButtonFace; }
+      .slider input:focus-visible + .rail { outline-color: Highlight; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="stations" role="tablist" aria-label="Stationen">
+      <button type="button" role="tab" id="station-1" aria-controls="modell" aria-selected="true">Station 1</button>
+      <button type="button" role="tab" id="station-2" aria-controls="modell" aria-selected="false" tabindex="-1">Station 2</button>
+      <button type="button" role="tab" id="station-3" aria-controls="modell" aria-selected="false" tabindex="-1">Station 3</button>
+      <button type="button" role="tab" id="station-4" aria-controls="modell" aria-selected="false" tabindex="-1">Station 4</button>
+    </div>
+
+    <div class="boards" id="modell" role="tabpanel" aria-labelledby="station-1">
+      <section class="board" aria-labelledby="info-heading">
+        <h2 id="info-heading">Informations&shy;anforderungen</h2>
+        <div class="console">
+          <div class="scale" aria-hidden="true"><span>hoch</span></div>
+          <div class="channels" id="info"></div>
+          <div class="scale" aria-hidden="true"><span>niedrig</span></div>
+          <div class="balance" id="balance"></div>
+          <div class="scale" aria-hidden="true"><span>niedrig</span><span>hoch</span></div>
+        </div>
+        <dl class="legend" id="info-legend" aria-label="Legende zu den Informationsanforderungen"></dl>
+      </section>
+
+      <section class="board" aria-labelledby="druck-heading">
+        <h2 id="druck-heading">Druckbedingungen</h2>
+        <div class="console pressure-console">
+          <div class="pressure-list" id="druck"></div>
+          <div class="scale" aria-hidden="true"><span>niedrig</span><span>hoch</span></div>
+        </div>
+        <dl class="legend" id="druck-legend" aria-label="Legende zu den Druckbedingungen"></dl>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    "use strict";
+
+    const requirements = [
+      { code: "o", label: "optisch", board: "info", vertical: true },
+      { code: "a", label: "akustisch", board: "info", vertical: true },
+      { code: "t", label: "taktil", board: "info", vertical: true },
+      { code: "k", label: "kinästhetisch", board: "info", vertical: true },
+      { code: "v", label: "vestibulär", board: "info", vertical: true },
+      { code: "G", label: "Gleichgewichtsanforderung", board: "info", container: "balance" },
+      { code: "P", label: "Präzisionsdruck", board: "druck" },
+      { code: "Z", label: "Zeitdruck", board: "druck" },
+      { code: "K", label: "Komplexitätsdruck", board: "druck" },
+      { code: "S", label: "Situationsdruck", board: "druck" },
+      { code: "B", label: "Belastungsdruck", board: "druck" }
+    ];
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    const panel = document.getElementById("modell");
+    const storageKey = (station, version = 3) => "kar-stationen.v" + version + "." + (station + 1);
+    const sharedLegacyCodes = ["o", "a", "t", "k", "v", "G", "P", "Z"];
+    const stationValues = tabs.map((_, station) => loadStation(station));
+    let activeStation = 0;
+
+    function readStation(station, version) {
+      try {
+        return JSON.parse(localStorage.getItem(storageKey(station, version)));
+      } catch {
+        return null;
+      }
+    }
+
+    function loadStation(station) {
+      let saved = readStation(station, 3) ?? readStation(station, 2);
+      if (saved === null) {
+        const legacy = readStation(station, 1);
+        saved = Object.fromEntries(sharedLegacyCodes.map((code, index) => [code, legacy?.[index]]));
+      }
+      return Object.fromEntries(requirements.map(({ code }) => {
+        const value = saved[code];
+        return [code, Number.isFinite(value) && value >= 0 && value <= 100 ? value : 0];
+      }));
+    }
+
+    function saveStation(station) {
+      try {
+        localStorage.setItem(storageKey(station), JSON.stringify(stationValues[station]));
+      } catch {
+        // Keep the settings in memory for the current page.
+      }
+    }
+
+    function positionKnob(control, value) {
+      control.slider.style.setProperty("--position", value + "%");
+      control.input.setAttribute("aria-valuetext", Math.round(value) + " von 100");
+    }
+
+    function createSlider(requirement) {
+      const slider = document.createElement("div");
+      slider.classList.add("slider", requirement.vertical ? "vertical" : "horizontal");
+
+      const input = document.createElement("input");
+      input.type = "range";
+      input.min = "0";
+      input.max = "100";
+      input.step = "any";
+      input.setAttribute("aria-label", requirement.label + " (" + requirement.code + ")");
+      input.setAttribute("aria-orientation", requirement.vertical ? "vertical" : "horizontal");
+
+      const rail = document.createElement("span");
+      rail.className = "rail";
+      rail.setAttribute("aria-hidden", "true");
+      const knob = document.createElement("span");
+      knob.className = "knob";
+      knob.textContent = requirement.code;
+      rail.append(knob);
+      slider.append(input, rail);
+
+      const container = document.getElementById(requirement.container ?? requirement.board);
+      if (requirement.vertical) {
+        const channel = document.createElement("div");
+        channel.className = "vertical-channel";
+        channel.append(slider);
+        container.append(channel);
+      } else {
+        container.append(slider);
+      }
+
+      const term = document.createElement("dt");
+      term.textContent = requirement.code;
+      const description = document.createElement("dd");
+      description.textContent = requirement.label;
+      document.getElementById(requirement.board + "-legend").append(term, description);
+
+      const control = { slider, input, code: requirement.code };
+      input.addEventListener("input", () => {
+        const value = input.valueAsNumber;
+        stationValues[activeStation][control.code] = value;
+        positionKnob(control, value);
+        saveStation(activeStation);
+      });
+      return control;
+    }
+
+    const controls = requirements.map(createSlider);
+
+    function showStation(station) {
+      activeStation = station;
+      tabs.forEach((tab, index) => {
+        tab.setAttribute("aria-selected", String(index === station));
+        tab.tabIndex = index === station ? 0 : -1;
+      });
+      panel.setAttribute("aria-labelledby", tabs[station].id);
+
+      controls.forEach(control => {
+        const value = stationValues[station][control.code];
+        control.input.value = String(value);
+        positionKnob(control, value);
+      });
+    }
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => showStation(index));
+      tab.addEventListener("keydown", event => {
+        const count = tabs.length;
+        const nextByKey = {
+          ArrowLeft: (index + count - 1) % count,
+          ArrowRight: (index + 1) % count,
+          Home: 0,
+          End: count - 1
+        };
+        if (!Object.hasOwn(nextByKey, event.key)) return;
+        event.preventDefault();
+        const next = nextByKey[event.key];
+        showStation(next);
+        tabs[next].focus();
+      });
+    });
+
+    showStation(0);
+  </script>
+</body>
+</html>
